@@ -1,6 +1,7 @@
 import { prisma } from '@/lib/prisma';
 import { Prisma } from '@prisma/client';
 import { nextIssueIdentifier } from '@/lib/identifiers';
+import { PERSONAL_REFUSAL } from '@/lib/personal';
 import { VALID_PRIORITIES, isValidStatus, assertAllowedTransition } from '@/lib/issues';
 
 // FLX-111: Trail-Mode Protocol Delta Ingest & Offline Synchronization.
@@ -119,6 +120,22 @@ type Tx = Prisma.TransactionClient;
 interface BatchContext {
   refs: Map<string, string>;
   touched: Set<string>;
+  hiddenProductId: string | null; // the LIFE product, when this caller may not touch it (FLX-152)
+}
+
+// Leaves out deltas that name an issue of the hidden product.
+async function withoutHidden<T extends { targetRef: string | null; resultRef: string | null }>(
+  deltas: T[],
+  hiddenProductId: string | null
+): Promise<T[]> {
+  if (!hiddenProductId) return deltas;
+  const refs = deltas.flatMap((d) => [d.targetRef, d.resultRef]).filter((r): r is string => !!r);
+  const issues = await prisma.issue.findMany({
+    where: { identifier: { in: refs }, productId: hiddenProductId },
+    select: { identifier: true },
+  });
+  const hidden = new Set(issues.map((i) => i.identifier));
+  return deltas.filter((d) => !hidden.has(d.targetRef ?? '') && !hidden.has(d.resultRef ?? ''));
 }
 
 function asString(value: unknown): string | undefined {
@@ -195,6 +212,9 @@ async function applyDelta(
     const issue = await tx.issue.findUnique({ where: { identifier: ref } });
     if (!issue) {
       return { seq: delta.seq, op: delta.op, status: 'Rejected', resolution: `Issue ${ref} not found` };
+    }
+    if (ctx.hiddenProductId && issue.productId === ctx.hiddenProductId) {
+      return { seq: delta.seq, op: delta.op, status: 'Rejected', resolution: PERSONAL_REFUSAL };
     }
     const issueBaseline = ctx.touched.has(ref) ? null : await stalenessBaseline(tx, ref, issue.updatedAt);
     if (issueBaseline && issueBaseline > ts) {
@@ -311,7 +331,10 @@ function summarize(batchId: string, batchKey: string, status: string, alreadyApp
   };
 }
 
-export async function reconcileBatch(request: TrailSyncBatchRequest): Promise<BatchResult> {
+export async function reconcileBatch(
+  request: TrailSyncBatchRequest,
+  hiddenProductId: string | null
+): Promise<BatchResult> {
   const product = await prisma.product.findUnique({ where: { slug: TRAIL_SYNC_SLUG } });
   if (!product) {
     throw new Error(`Product namespace ${TRAIL_SYNC_SLUG} is not provisioned`);
@@ -341,7 +364,8 @@ export async function reconcileBatch(request: TrailSyncBatchRequest): Promise<Ba
         include: { deltas: { orderBy: { seq: 'asc' } } },
       });
       if (existing && (existing.status === 'Applied' || existing.status === 'Partial')) {
-        const results = existing.deltas.map((d) => ({
+        const visible = await withoutHidden(existing.deltas, hiddenProductId);
+        const results = visible.map((d) => ({
           seq: d.seq,
           op: d.op,
           status: d.status as DeltaResult['status'],
@@ -368,7 +392,7 @@ export async function reconcileBatch(request: TrailSyncBatchRequest): Promise<Ba
   try {
     results = await prisma.$transaction(
       async (tx) => {
-        const ctx: BatchContext = { refs: new Map(), touched: new Set() };
+        const ctx: BatchContext = { refs: new Map(), touched: new Set(), hiddenProductId };
         const outcomes: DeltaResult[] = [];
         for (const delta of request.deltas) {
           outcomes.push(await applyDelta(tx, product.id, product.slug, delta, ctx));
@@ -423,10 +447,12 @@ export async function reconcileBatch(request: TrailSyncBatchRequest): Promise<Ba
   return summarize(batch.id, request.batchKey, status, false, results);
 }
 
-export async function getRecentBatches(limit = 20) {
-  return prisma.syncBatch.findMany({
+export async function getRecentBatches(hiddenProductId: string | null, limit = 20) {
+  const batches = await prisma.syncBatch.findMany({
     orderBy: { createdAt: 'desc' },
     take: limit,
     include: { deltas: { orderBy: { seq: 'asc' } } },
   });
+  const visible = new Set(await withoutHidden(batches.flatMap((b) => b.deltas), hiddenProductId));
+  return batches.map((b) => ({ ...b, deltas: b.deltas.filter((d) => visible.has(d)) }));
 }

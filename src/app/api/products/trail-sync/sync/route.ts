@@ -6,21 +6,22 @@ import {
   getRecentBatches,
   TrailSyncValidationError,
 } from '@/lib/trail-sync';
-import { restGuard } from '@/lib/api-auth';
+import { restAccess } from '@/lib/api-auth';
+import { hiddenProductId } from '@/lib/personal';
 
 export async function POST(req: Request) {
   try {
     const body = await req.json();
 
-    const denied = restGuard(req, body?.apiKey);
-    if (denied) return denied;
+    const access = restAccess(req, body?.apiKey);
+    if (access instanceof Response) return access;
 
     const batchRequest = validateBatchRequest(body);
     console.log(
       `[TrailSync] Ingesting batch ${batchRequest.batchKey} (${batchRequest.deltas.length} deltas) from ${batchRequest.deviceId ?? 'unknown device'}`
     );
 
-    const result = await reconcileBatch(batchRequest);
+    const result = await reconcileBatch(batchRequest, await hiddenProductId(access));
 
     if (!result.alreadyApplied) {
       revalidatePath('/');
@@ -46,9 +47,9 @@ export async function POST(req: Request) {
 
 export async function GET(req: Request) {
   try {
-    const denied = restGuard(req);
-    if (denied) return denied;
-    const batches = await getRecentBatches();
+    const access = restAccess(req);
+    if (access instanceof Response) return access;
+    const batches = await getRecentBatches(await hiddenProductId(access));
     return NextResponse.json(batches, { status: 200 });
   } catch (error: unknown) {
     const message = error instanceof Error ? error.message : 'Unknown error';

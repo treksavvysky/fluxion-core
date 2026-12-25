@@ -11,6 +11,8 @@ check() { # label expected actual
 
 echo "1. Unauthenticated mutations are rejected"
 check "POST /api/products no key -> 401" 401 "$(curl -s -o /dev/null -w '%{http_code}' -X POST "$BASE/api/products" -H 'Content-Type: application/json' -d '{"name":"x","slug":"XX"}')"
+check "GET /api/products no key -> 401" 401 "$(curl -s -o /dev/null -w '%{http_code}' "$BASE/api/products")"
+check "GET /api/products/:id no key -> 401" 401 "$(curl -s -o /dev/null -w '%{http_code}' "$BASE/api/products/anything")"
 check "PUT /api/products/:id no key -> 401" 401 "$(curl -s -o /dev/null -w '%{http_code}' -X PUT "$BASE/api/products/anything" -H 'Content-Type: application/json' -d '{"name":"x"}')"
 check "DELETE /api/products/:id no key -> 401" 401 "$(curl -s -o /dev/null -w '%{http_code}' -X DELETE "$BASE/api/products/anything")"
 check "POST /api/webhooks/cicd no key -> 401" 401 "$(curl -s -o /dev/null -w '%{http_code}' -X POST "$BASE/api/webhooks/cicd" -H 'Content-Type: application/json' -d '{"status":"failure"}')"
@@ -19,7 +21,7 @@ check "POST /api/products/trail-sync/sync no key -> 401" 401 "$(curl -s -o /dev/
 check "POST /api/mcp no key -> 401" 401 "$(curl -s -o /dev/null -w '%{http_code}' -X POST "$BASE/api/mcp" -H 'Content-Type: application/json' -d '{"jsonrpc":"2.0","id":1,"method":"tools/list"}')"
 
 echo "2. Authenticated requests succeed"
-check "GET /api/products (open read) -> 200" 200 "$(curl -s -o /dev/null -w '%{http_code}' "$BASE/api/products")"
+check "GET /api/products with key -> 200" 200 "$(curl -s -o /dev/null -w '%{http_code}' "$BASE/api/products" -H "x-api-key: $KEY")"
 check "POST /api/mcp tools/list with key -> 200" 200 "$(curl -s -o /dev/null -w '%{http_code}' -X POST "$BASE/api/mcp" -H 'Content-Type: application/json' -H "x-api-key: $KEY" -d '{"jsonrpc":"2.0","id":1,"method":"tools/list"}')"
 check "Dashboard renders -> 200" 200 "$(curl -s -o /dev/null -w '%{http_code}' "$BASE/")"
 
