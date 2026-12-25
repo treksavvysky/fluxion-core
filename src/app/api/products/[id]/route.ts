@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { updateProduct, archiveProduct, getProductById } from '@/actions/products';
+import { updateProduct, updateProductLifecycle, getProductById } from '@/lib/product-store';
 import { restAccess } from '@/lib/api-auth';
 import { hiddenProductId } from '@/lib/personal';
 
@@ -47,7 +47,7 @@ export async function DELETE(req: Request, { params }: { params: Promise<{ id: s
     if (access instanceof Response) return access;
     const { id } = await params;
     if (id === (await hiddenProductId(access))) return notFound();
-    const archived = await archiveProduct(id);
+    const archived = await updateProductLifecycle(id, 'Archived');
     return NextResponse.json({ success: true, message: 'Product archived successfully', product: archived }, { status: 200 });
   } catch (error: unknown) {
     const errMsg = error instanceof Error ? error.message : String(error);

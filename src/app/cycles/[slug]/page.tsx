@@ -1,3 +1,4 @@
+import { requireOperator } from '@/lib/session';
 import { notFound } from 'next/navigation';
 import Link from 'next/link';
 import { Award, BookOpen, Activity, ShieldAlert, ListChecks, ScrollText } from 'lucide-react';
@@ -19,6 +20,7 @@ const BOARD_GROUPS: { label: string; statuses: string[] }[] = [
 ];
 
 export default async function CycleDetailPage({ params }: { params: Promise<{ slug: string }> }) {
+  await requireOperator();
   const { slug } = await params;
   const cycle = await getCycleBySlug(decodeURIComponent(slug));
   if (!cycle) notFound();

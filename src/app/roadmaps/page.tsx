@@ -1,9 +1,11 @@
+import { requireOperator } from '@/lib/session';
 import styles from '@/app/page.module.css';
 import { getRoadmaps } from '@/actions/roadmaps';
 import { prisma } from '@/lib/prisma';
 import { Map, Plus } from 'lucide-react';
 
 export default async function RoadmapsPage() {
+  await requireOperator();
   let roadmaps = await getRoadmaps();
   
   if (roadmaps.length === 0) {

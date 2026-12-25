@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { getProducts, createProduct } from '@/actions/products';
+import { getProducts, createProduct } from '@/lib/product-store';
 import { restAccess, restGuard } from '@/lib/api-auth';
 import { hiddenProductId } from '@/lib/personal';
 

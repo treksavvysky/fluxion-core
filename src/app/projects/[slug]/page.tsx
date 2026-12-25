@@ -1,3 +1,4 @@
+import { requireOperator } from '@/lib/session';
 import { notFound } from 'next/navigation';
 import Link from 'next/link';
 import { Rocket, BookOpen, Activity, ScrollText, GitPullRequest } from 'lucide-react';
@@ -11,6 +12,7 @@ function fmtDate(d: Date | null) {
 }
 
 export default async function ProjectDetailPage({ params }: { params: Promise<{ slug: string }> }) {
+  await requireOperator();
   const { slug } = await params;
   const project = await getProjectBySlug(decodeURIComponent(slug));
   if (!project) notFound();

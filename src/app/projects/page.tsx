@@ -1,3 +1,4 @@
+import { requireOperator } from '@/lib/session';
 import styles from '@/app/page.module.css';
 import { getProjects } from '@/actions/projects';
 import { getProducts } from '@/actions/products';
@@ -10,6 +11,7 @@ function fmtDate(d: Date | null) {
 }
 
 export default async function ProjectsPage({ searchParams }: { searchParams: Promise<{ new?: string }> }) {
+  await requireOperator();
   const params = await searchParams;
   const isNewOpen = params?.new === 'true';
 

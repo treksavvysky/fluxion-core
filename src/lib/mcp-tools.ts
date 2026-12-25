@@ -3,7 +3,7 @@ import { Prisma } from '@prisma/client';
 import { createNamespacedIssue, assertAllowedTransition, assertNoParentCycle, allowedNextStatuses, isValidStatus, VALID_STATUSES, CLOSED_STATUSES } from './issues';
 import { getChecklist, parseCriteria } from './fionn/gatekeeper';
 import { computeProductMetrics } from './metrics';
-import { multiIndexSearch } from './search';
+import { searchFor } from './search';
 import { upsertDocument } from './documents';
 import { isValidProductStatus, VALID_PRODUCT_STATUSES, assertValidProductTransition, updateProductDetails } from './products';
 import { isValidProjectStatus, mintProjectSlug, allowedNextProjectStatuses } from './projects';
@@ -555,23 +555,7 @@ export const mcpTools: ToolDef[] = [
     handler: async (args, ctx) => {
       if (!args?.query || typeof args.query !== 'string') throw new Error('Missing query');
       const take = typeof args.limit === 'number' && args.limit > 0 ? Math.min(args.limit, 50) : 10;
-      const results = await multiIndexSearch(args.query, take);
-      const hidden = await hiddenProductId(accessOf(ctx));
-      if (hidden) {
-        const [issues, documents, changeLogs] = await Promise.all([
-          prisma.issue.findMany({ where: { id: { in: results.issues.map(i => i.id) }, productId: hidden }, select: { id: true } }),
-          prisma.document.findMany({ where: { id: { in: results.documents.map(d => d.id) }, productId: hidden }, select: { id: true } }),
-          prisma.changeLog.findMany({
-            where: { id: { in: results.changeLogs.map(c => c.id) }, OR: [{ productId: hidden }, { issue: { productId: hidden } }] },
-            select: { id: true },
-          }),
-        ]);
-        const drop = new Set([...issues, ...documents, ...changeLogs].map(r => r.id));
-        results.issues = results.issues.filter(i => !drop.has(i.id));
-        results.documents = results.documents.filter(d => !drop.has(d.id));
-        results.changeLogs = results.changeLogs.filter(c => !drop.has(c.id));
-      }
-      return json(results);
+      return json(await searchFor(accessOf(ctx), args.query, take));
     }
   },
   {
@@ -1050,7 +1034,7 @@ export const mcpTools: ToolDef[] = [
       const { assertValidProjectTransition } = await import('./projects');
       assertValidProjectTransition(project.status, args.status);
 
-      const { checkProjectClosureAndDurableDocs } = await import('../actions/projects');
+      const { checkProjectClosureAndDurableDocs } = await import('./project-closure');
       await checkProjectClosureAndDurableDocs(project.id, args.status);
 
       const updated = await prisma.project.update({

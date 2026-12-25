@@ -1,9 +1,11 @@
 'use server';
 
+import { requireOperator } from '@/lib/session';
 import { prisma } from '@/lib/prisma';
 import { revalidatePath } from 'next/cache';
 
 export async function getBuilds() {
+  await requireOperator();
   let builds = await prisma.build.findMany({
     orderBy: { createdAt: 'desc' },
     include: { repo: { select: { name: true } } }
@@ -40,6 +42,7 @@ export async function getBuilds() {
 }
 
 export async function getEnvironments() {
+  await requireOperator();
   let envs = await prisma.environment.findMany({
     orderBy: { name: 'asc' }
   });
@@ -71,6 +74,7 @@ export async function getEnvironments() {
 }
 
 export async function getActivityLogs() {
+  await requireOperator();
   let logs = await prisma.activityLog.findMany({
     orderBy: { createdAt: 'desc' },
     take: 15
@@ -112,6 +116,7 @@ export async function getActivityLogs() {
 }
 
 export async function logActivity(actor: string, actorIcon: string, action: string, target?: string) {
+  await requireOperator();
   const log = await prisma.activityLog.create({
     data: { actor, actorIcon, action, target }
   });

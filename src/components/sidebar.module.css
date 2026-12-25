@@ -6,6 +6,7 @@
   flex-direction: column;
   padding: 16px 12px;
   transition: width 0.2s ease;
+  overflow-y: auto;
 }
 
 .header {

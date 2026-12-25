@@ -1,10 +1,12 @@
 'use server';
 
+import { requireOperator } from '@/lib/session';
 import { prisma } from '@/lib/prisma';
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 
 export async function getDocuments() {
+  await requireOperator();
   const count = await prisma.document.count();
   if (count === 0) {
     await seedDocuments();
@@ -21,6 +23,7 @@ export async function getDocuments() {
 }
 
 export async function getDocumentBySlug(slug: string) {
+  await requireOperator();
   return prisma.document.findUnique({
     where: { slug },
     include: {
@@ -40,6 +43,7 @@ export async function createDocument(data: {
   repoId?: string;
   projectId?: string;
 }) {
+  await requireOperator();
   const doc = await prisma.document.create({
     data: {
       title: data.title,
@@ -56,6 +60,7 @@ export async function createDocument(data: {
 }
 
 export async function submitDocument(formData: FormData) {
+  await requireOperator();
   const title = formData.get('title') as string;
   const category = formData.get('category') as string || 'General';
   const content = formData.get('content') as string;

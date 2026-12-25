@@ -1,3 +1,4 @@
+import { requireOperator } from '@/lib/session';
 import styles from './docs.module.css';
 import { BookOpen, Plus, Folder, Calendar, Package, GitBranch, LayoutGrid, FileText } from 'lucide-react';
 import { getDocuments, getDocumentBySlug } from '@/actions/document';
@@ -182,6 +183,7 @@ function renderInlineText(text: string) {
 }
 
 export default async function DocsPage({ searchParams }: { searchParams: Promise<{ slug?: string; new?: string }> }) {
+  await requireOperator();
   const params = await searchParams;
   const isNewOpen = params?.new === 'true';
   const activeSlug = params?.slug;

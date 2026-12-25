@@ -1,3 +1,4 @@
+import { requireOperator } from '@/lib/session';
 import styles from './cycles.module.css';
 import { getCyclesWithProductMetrics, getProducts } from '@/actions/products';
 import { Target, CalendarDays, Plus, Filter, Award } from 'lucide-react';
@@ -26,6 +27,7 @@ interface ProductInfo {
 }
 
 export default async function CyclesPage({ searchParams }: { searchParams: Promise<{ productId?: string, new?: string }> }) {
+  await requireOperator();
   const params = await searchParams;
   const selectedProductId = params?.productId || 'all';
   const isNewOpen = params?.new === 'true';

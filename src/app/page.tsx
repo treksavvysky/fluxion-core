@@ -1,3 +1,4 @@
+import { requireOperator } from '@/lib/session';
 import styles from './page.module.css';
 import { Circle, CircleDashed, CheckCircle2, Server, Terminal, Activity, GitPullRequest, Plus } from 'lucide-react';
 import { getIssues } from '@/actions/issue';
@@ -19,6 +20,7 @@ function getStatusIcon(status: string) {
 }
 
 export default async function Home({ searchParams }: { searchParams: Promise<{ new?: string, issueId?: string, product?: string }> }) {
+  await requireOperator();
   const params = await searchParams;
   const isNewIssueOpen = params?.new === 'true';
   const openIssueId = params?.issueId;

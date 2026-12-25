@@ -1,5 +1,6 @@
 'use server';
 
+import { requireOperator } from '@/lib/session';
 import { prisma } from '@/lib/prisma';
 import { Prisma } from '@prisma/client';
 import { revalidatePath } from 'next/cache';
@@ -7,6 +8,7 @@ import { redirect } from 'next/navigation';
 import { createNamespacedIssue, assertAllowedTransition } from '@/lib/issues';
 
 export async function getIssues(filter?: { productSlug?: string }) {
+  await requireOperator();
   return prisma.issue.findMany({
     where: filter?.productSlug ? { product: { slug: filter.productSlug } } : undefined,
     orderBy: { createdAt: 'desc' },
@@ -19,6 +21,7 @@ export async function getIssues(filter?: { productSlug?: string }) {
 }
 
 export async function getIssueById(id: string) {
+  await requireOperator();
   return prisma.issue.findUnique({
     where: { id },
     include: {
@@ -32,6 +35,7 @@ export async function getIssueById(id: string) {
 }
 
 export async function createIssue(formData: FormData) {
+  await requireOperator();
   const title = formData.get('title') as string;
   const description = formData.get('description') as string;
   const priority = formData.get('priority') as string || 'Medium';
@@ -59,6 +63,7 @@ export async function createIssue(formData: FormData) {
 }
 
 export async function updateIssueStatus(id: string, newStatus: string) {
+  await requireOperator();
   const issue = await prisma.issue.findUnique({ where: { id } });
   if (!issue) throw new Error('Issue not found');
   await assertAllowedTransition(prisma, issue, newStatus);
@@ -75,6 +80,7 @@ export async function assignIssueDetails(
   issueId: string,
   data: { productId?: string | null; projectId?: string | null; repoId?: string | null }
 ) {
+  await requireOperator();
   const updateData: Prisma.IssueUncheckedUpdateInput = {};
   if (data.productId !== undefined) {
     updateData.productId = data.productId === 'none' ? null : data.productId;
