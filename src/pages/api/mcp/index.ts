@@ -119,11 +119,12 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
   // Per-session transport (FLX-113): each connection gets its own Server +
   // transport, registered by sessionId. Concurrent clients coexist; a new
   // connection no longer tears down existing ones. The SDK appends
-  // sessionId=<uuid> to the advertised messages endpoint automatically.
+  // sessionId=<uuid> to the advertised messages endpoint automatically; the
+  // endpoint must never carry the caller's key, since URLs get logged (FLX-148).
   // The identity resolved at the handshake is bound to the session for its
-  // lifetime — message POSTs authenticate but cannot re-attribute it.
+  // lifetime — message POSTs cannot re-attribute it.
   const server = createMcpServer(auth.identity, auth.access);
-  const transport = new SSEServerTransport(`/api/mcp/messages?token=${providedKey || ''}`, res as unknown as ServerResponse);
+  const transport = new SSEServerTransport('/api/mcp/messages', res as unknown as ServerResponse);
   addTransport(transport);
 
   // Periodic keep-alive heartbeat ping every 15 seconds to prevent idle socket drop
