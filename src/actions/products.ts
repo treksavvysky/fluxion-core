@@ -1,95 +1,38 @@
 'use server';
 
+import { requireOperator } from '@/lib/session';
 import { prisma } from '@/lib/prisma';
 import { revalidatePath } from 'next/cache';
 import { computeProductMetrics } from '@/lib/metrics';
-import { assertValidProductTransition, updateProductDetails, type ProductDetailUpdates } from '@/lib/products';
+import * as store from '@/lib/product-store';
 
 export async function getProducts() {
-  return prisma.product.findMany({
-    orderBy: { name: 'asc' },
-    include: {
-      _count: { select: { projects: true, repos: true, issues: true } }
-    }
-  });
-}
-
-export async function getProductById(id: string) {
-  return prisma.product.findUnique({
-    where: { id },
-    include: {
-      _count: { select: { projects: true, repos: true, issues: true } }
-    }
-  });
+  await requireOperator();
+  return store.getProducts();
 }
 
 export async function createProduct(data: { name: string; slug: string; description?: string }) {
-  if (!data.name || !data.slug) {
-    throw new Error('Name and Slug are required');
-  }
-
-  // Enforce uppercase and clean slug format
-  const slug = data.slug.toUpperCase().trim().replace(/[^A-Z0-9]+/g, '-');
-  if (slug.length < 2 || slug.length > 10) {
-    throw new Error('Slug must be between 2 and 10 alphanumeric characters');
-  }
-
-  // Verify unique namespacing
-  const existing = await prisma.product.findUnique({
-    where: { slug }
-  });
-  if (existing) {
-    throw new Error(`Product slug "${slug}" already exists`);
-  }
-
-  const product = await prisma.product.create({
-    data: {
-      name: data.name,
-      slug,
-      description: data.description || null,
-      status: 'Active'
-    }
-  });
-
-  revalidatePath('/products');
-  return product;
-}
-
-export async function updateProduct(id: string, data: ProductDetailUpdates) {
-  const { updated } = await updateProductDetails(id, data);
-  revalidatePath('/products');
-  revalidatePath(`/products/${updated.slug}`);
-  return updated;
+  await requireOperator();
+  return store.createProduct(data);
 }
 
 export async function archiveProduct(id: string) {
-  return updateProductLifecycle(id, 'Archived');
+  await requireOperator();
+  return store.updateProductLifecycle(id, 'Archived');
 }
 
 export async function unarchiveProduct(id: string) {
-  return updateProductLifecycle(id, 'Active');
+  await requireOperator();
+  return store.updateProductLifecycle(id, 'Active');
 }
 
-// Lifecycle transitions (FLX-120): Concept/Active/Maintenance/Sunset/Archived,
-// validated against the shared transition graph in src/lib/products.ts.
 export async function updateProductLifecycle(id: string, status: string) {
-  const existing = await prisma.product.findUnique({ where: { id } });
-  if (!existing) {
-    throw new Error('Product not found');
-  }
-  assertValidProductTransition(existing.status, status);
-
-  const product = await prisma.product.update({
-    where: { id },
-    data: { status }
-  });
-
-  revalidatePath('/products');
-  revalidatePath(`/products/${product.slug}`);
-  return product;
+  await requireOperator();
+  return store.updateProductLifecycle(id, status);
 }
 
 export async function getProductBySlug(slug: string) {
+  await requireOperator();
   return prisma.product.findUnique({
     where: { slug: slug.toUpperCase().trim() },
     include: {
@@ -105,10 +48,12 @@ export async function getProductBySlug(slug: string) {
 }
 
 export async function getProductMetrics(productId: string) {
+  await requireOperator();
   return computeProductMetrics(productId);
 }
 
 export async function linkProductToRepository(productId: string, repositoryId: string, pathFilter?: string) {
+  await requireOperator();
   const link = await prisma.productRepository.upsert({
     where: {
       productId_repositoryId: { productId, repositoryId }
@@ -129,6 +74,7 @@ export async function linkProductToRepository(productId: string, repositoryId: s
 }
 
 export async function unlinkProductFromRepository(productId: string, repositoryId: string) {
+  await requireOperator();
   const link = await prisma.productRepository.delete({
     where: {
       productId_repositoryId: { productId, repositoryId }
@@ -141,6 +87,7 @@ export async function unlinkProductFromRepository(productId: string, repositoryI
 }
 
 export async function getProductRepositories(productId: string) {
+  await requireOperator();
   return prisma.productRepository.findMany({
     where: { productId },
     include: {
@@ -150,6 +97,7 @@ export async function getProductRepositories(productId: string) {
 }
 
 export async function getCyclesWithProductMetrics(productId: string | null) {
+  await requireOperator();
   const cycles = await prisma.cycle.findMany({
     orderBy: { startDate: 'desc' },
     include: {

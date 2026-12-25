@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { revalidatePath } from 'next/cache';
-import { triggerAutomationEvent } from '@/actions/automation';
+import { triggerAutomationEvent } from '@/lib/automation';
 import { restGuard } from '@/lib/api-auth';
 
 export async function POST(req: Request) {
@@ -117,8 +117,8 @@ export async function POST(req: Request) {
 
     return NextResponse.json({ error: `Unsupported telemetry type: ${type}` }, { status: 400 });
 
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('[TelemetryWebhook] Error ingesting telemetry:', error);
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    return NextResponse.json({ error: error instanceof Error ? error.message : String(error) }, { status: 500 });
   }
 }

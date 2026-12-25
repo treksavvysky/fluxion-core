@@ -19,11 +19,13 @@ check "POST /api/webhooks/cicd no key -> 401" 401 "$(curl -s -o /dev/null -w '%{
 check "POST /api/webhooks/telemetry no key -> 401" 401 "$(curl -s -o /dev/null -w '%{http_code}' -X POST "$BASE/api/webhooks/telemetry" -H 'Content-Type: application/json' -d '{"type":"activity","payload":{}}')"
 check "POST /api/products/trail-sync/sync no key -> 401" 401 "$(curl -s -o /dev/null -w '%{http_code}' -X POST "$BASE/api/products/trail-sync/sync" -H 'Content-Type: application/json' -d '{"batchKey":"x","deltas":[]}')"
 check "POST /api/mcp no key -> 401" 401 "$(curl -s -o /dev/null -w '%{http_code}' -X POST "$BASE/api/mcp" -H 'Content-Type: application/json' -d '{"jsonrpc":"2.0","id":1,"method":"tools/list"}')"
+check "GET /api/search no key or login -> 401" 401 "$(curl -s -o /dev/null -w '%{http_code}' "$BASE/api/search?q=x")"
+check "Dashboard without login redirects -> 307" 307 "$(curl -s -o /dev/null -w '%{http_code}' "$BASE/")"
 
 echo "2. Authenticated requests succeed"
 check "GET /api/products with key -> 200" 200 "$(curl -s -o /dev/null -w '%{http_code}' "$BASE/api/products" -H "x-api-key: $KEY")"
 check "POST /api/mcp tools/list with key -> 200" 200 "$(curl -s -o /dev/null -w '%{http_code}' -X POST "$BASE/api/mcp" -H 'Content-Type: application/json' -H "x-api-key: $KEY" -d '{"jsonrpc":"2.0","id":1,"method":"tools/list"}')"
-check "Dashboard renders -> 200" 200 "$(curl -s -o /dev/null -w '%{http_code}' "$BASE/")"
+check "Login page -> 200" 200 "$(curl -s -o /dev/null -w '%{http_code}' "$BASE/login")"
 
 echo "3. Runtime is production"
 hdr=$(curl -s -I "$BASE/" | tr -d '\r' | grep -i '^x-powered-by' || true)

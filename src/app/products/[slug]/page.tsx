@@ -1,3 +1,4 @@
+import { requireOperator } from '@/lib/session';
 import { notFound } from 'next/navigation';
 import Link from 'next/link';
 import { Package, ShieldAlert, GitBranch, Map, Rocket, BookOpen, ScrollText, Activity } from 'lucide-react';
@@ -8,6 +9,7 @@ import ProductStatusUpdater from '@/components/ProductStatusUpdater';
 import styles from './product-detail.module.css';
 
 export default async function ProductDetailPage({ params }: { params: Promise<{ slug: string }> }) {
+  await requireOperator();
   const { slug } = await params;
   const product = await getProductBySlug(decodeURIComponent(slug));
   if (!product) notFound();

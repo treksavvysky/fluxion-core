@@ -1,3 +1,4 @@
+import { requireOperator } from '@/lib/session';
 import styles from './automations.module.css';
 import { Cpu, Plus, Play, Zap, Filter, ToggleLeft } from 'lucide-react';
 import { getRules, toggleRuleStatus } from '@/actions/automation';
@@ -5,6 +6,7 @@ import NewRuleModal from '@/components/NewRuleModal';
 import Link from 'next/link';
 
 export default async function AutomationsPage({ searchParams }: { searchParams: Promise<{ new?: string }> }) {
+  await requireOperator();
   const params = await searchParams;
   const isNewOpen = params?.new === 'true';
 

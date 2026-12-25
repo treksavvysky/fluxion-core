@@ -1,3 +1,4 @@
+import { requireOperator } from '@/lib/session';
 import styles from '@/app/page.module.css';
 import { getRepositories } from '@/actions/repositories';
 import { prisma } from '@/lib/prisma';
@@ -7,6 +8,7 @@ import RepositoryRow from '@/components/RepositoryRow';
 import NewRepositoryModal from '@/components/NewRepositoryModal';
 
 export default async function RepositoriesPage({ searchParams }: { searchParams: Promise<{ new?: string; archived?: string }> }) {
+  await requireOperator();
   const params = await searchParams;
   const isNewOpen = params?.new === 'true';
   const showArchived = params?.archived === 'true';

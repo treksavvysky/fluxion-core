@@ -4,6 +4,7 @@ import './globals.css';
 import Sidebar from '@/components/Sidebar';
 import styles from '@/components/layout.module.css';
 import CommandPalette from '@/components/CommandPalette';
+import { isOperator } from '@/lib/session';
 
 const inter = Inter({ subsets: ['latin'], variable: '--font-sans' });
 
@@ -16,20 +17,21 @@ export const metadata: Metadata = {
   description: 'High-performance project management dashboard',
 };
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: {
   children: React.ReactNode;
 }) {
+  const signedIn = await isOperator();
   return (
     <html lang="en" className={inter.variable}>
       <body>
         <div className={styles.appContainer}>
-          <Sidebar />
+          {signedIn && <Sidebar />}
           <main className={styles.mainContent}>
             {children}
           </main>
-          <CommandPalette />
+          {signedIn && <CommandPalette />}
         </div>
       </body>
     </html>

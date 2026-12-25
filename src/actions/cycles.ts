@@ -1,10 +1,12 @@
 'use server';
+import { requireOperator } from '@/lib/session';
 import { prisma } from '@/lib/prisma';
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { assertValidCycleTransition, mintCycleSlug } from '@/lib/cycles';
 
 export async function getCycles() {
+  await requireOperator();
   return prisma.cycle.findMany({
     orderBy: { startDate: 'desc' },
     include: { _count: { select: { issues: true } } }
@@ -12,6 +14,7 @@ export async function getCycles() {
 }
 
 export async function getCycleBySlug(slug: string) {
+  await requireOperator();
   return prisma.cycle.findUnique({
     where: { slug },
     include: {
@@ -29,6 +32,7 @@ export async function getCycleBySlug(slug: string) {
 }
 
 export async function createCycle(data: { name: string; startDate: Date; endDate: Date; goal?: string; capacityPoints?: number }) {
+  await requireOperator();
   let slug = mintCycleSlug(data.name);
   if (await prisma.cycle.findUnique({ where: { slug } })) {
     slug = `${slug}-${Date.now().toString(36).slice(-4)}`;
@@ -39,6 +43,7 @@ export async function createCycle(data: { name: string; startDate: Date; endDate
 }
 
 export async function submitCycle(formData: FormData) {
+  await requireOperator();
   const name = formData.get('name') as string;
   const goal = (formData.get('goal') as string) || undefined;
   const startDate = formData.get('startDate') as string;
@@ -62,6 +67,7 @@ export async function submitCycle(formData: FormData) {
 // Lifecycle transitions (FLX-129). At most one Active cycle: activating
 // while another is Active is rejected, naming the conflict.
 export async function updateCycleLifecycle(id: string, status: string) {
+  await requireOperator();
   const existing = await prisma.cycle.findUnique({ where: { id } });
   if (!existing) throw new Error('Cycle not found');
   assertValidCycleTransition(existing.status, status);
@@ -80,6 +86,7 @@ export async function updateCycleLifecycle(id: string, status: string) {
 }
 
 export async function assignIssueToCycle(issueId: string, cycleId: string | null) {
+  await requireOperator();
   const issue = await prisma.issue.update({
     where: { id: issueId },
     data: { cycleId: cycleId === 'none' ? null : cycleId }

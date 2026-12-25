@@ -1,7 +1,7 @@
 'use client';
 
 import styles from './sidebar.module.css';
-import { Layers, CheckCircle2, Map, Users, Settings, Plus, Search, Package, Rocket, GitBranch, ShieldCheck, BookOpen, Cpu } from 'lucide-react';
+import { Layers, CheckCircle2, Map, Users, Settings, Plus, Search, Package, Rocket, GitBranch, ShieldCheck, BookOpen, Cpu, LogOut } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 
@@ -98,6 +98,12 @@ export default function Sidebar() {
           <Settings size={16} className={styles.navItemIcon} />
           Settings
         </div>
+        <form action="/api/logout" method="post">
+          <button type="submit" className={styles.navItem} style={{ width: '100%' }}>
+            <LogOut size={16} className={styles.navItemIcon} />
+            Sign out
+          </button>
+        </form>
       </div>
     </aside>
   );

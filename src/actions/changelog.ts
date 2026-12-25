@@ -1,10 +1,12 @@
 'use server';
 
+import { requireOperator } from '@/lib/session';
 import { prisma } from '@/lib/prisma';
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 
 export async function getChangeLogs() {
+  await requireOperator();
   // Check if there are change logs, and seed them if empty
   const count = await prisma.changeLog.count();
   if (count === 0) {
@@ -31,6 +33,7 @@ export async function createChangeLog(data: {
   repoId?: string;
   productId?: string;
 }) {
+  await requireOperator();
   const log = await prisma.changeLog.create({
     data: {
       type: data.type,
@@ -48,6 +51,7 @@ export async function createChangeLog(data: {
 }
 
 export async function submitChangeLog(formData: FormData) {
+  await requireOperator();
   const type = formData.get('type') as string;
   const description = formData.get('description') as string;
   const reason = formData.get('reason') as string || '';

@@ -1,3 +1,4 @@
+import { requireOperator } from '@/lib/session';
 import styles from './products.module.css';
 import { getProducts, archiveProduct, unarchiveProduct, getProductMetrics } from '@/actions/products';
 import { prisma } from '@/lib/prisma';
@@ -6,6 +7,7 @@ import NewProductModal from '@/components/NewProductModal';
 import Link from 'next/link';
 
 export default async function ProductsPage({ searchParams }: { searchParams: Promise<{ new?: string }> }) {
+  await requireOperator();
   const params = await searchParams;
   const isNewOpen = params?.new === 'true';
 

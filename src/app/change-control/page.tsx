@@ -1,3 +1,4 @@
+import { requireOperator } from '@/lib/session';
 import styles from './change-control.module.css';
 import { ShieldCheck, Calendar, User, CheckSquare, Plus, Package, GitBranch, AlertCircle } from 'lucide-react';
 import { getChangeLogs } from '@/actions/changelog';
@@ -16,6 +17,7 @@ function getTypeStyle(type: string) {
 }
 
 export default async function ChangeControlPage({ searchParams }: { searchParams: Promise<{ new?: string }> }) {
+  await requireOperator();
   const params = await searchParams;
   const isNewOpen = params?.new === 'true';
 
