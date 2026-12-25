@@ -20,7 +20,7 @@ export default async function AutomationsPage({ searchParams }: { searchParams: 
               DevOps Automation Cockpit
             </h1>
             <span className={styles.badge}>
-              Ingest system-wide events and define trigger-condition-action logic to coordinate autonomous AI agents and audits.
+              Matching events are recorded in the activity log. Actions are not implemented yet: no agent is dispatched.
             </span>
           </div>
           <div>
