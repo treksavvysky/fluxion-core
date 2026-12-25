@@ -65,8 +65,10 @@ export async function toggleRuleStatus(id: string, active: boolean) {
 }
 
 /**
- * Event-Driven Rule Execution Engine
- * Evaluates triggers and performs simulated autonomous DevOps actions.
+ * Records which active rules match an event. Rule actions are not implemented:
+ * no agent is dispatched, no ticket assigned and no audit entry written, so the
+ * activity log must not say otherwise. Agent work is delegated through the
+ * DevOps Control Tower (DEVOPS-CON-6), not from here.
  */
 export async function triggerAutomationEvent(triggerType: string, payload: {
   branch?: string;
@@ -96,39 +98,20 @@ export async function triggerAutomationEvent(triggerType: string, payload: {
       }
     }
 
-    let actionMsg = '';
-    let actor = 'System';
-    let actorIcon = 'bot';
+    const source = [payload.repoName, payload.branch, payload.environmentName]
+      .filter(Boolean)
+      .join(', ');
 
-    switch (rule.action) {
-      case 'TRIGGER_SELF_HEALING':
-        actionMsg = `Rule [${rule.name}] triggered: Dispatched Antigravity self-repair agent to analyze diagnostics and resolve compilation failure on ${payload.repoName || 'repository'} (${payload.branch || 'branch'}).`;
-        actor = 'Antigravity';
-        break;
-      case 'AUTO_DELEGATE':
-        actionMsg = `Rule [${rule.name}] triggered: Auto-assigned incident ticket to Antigravity for automated staging cluster recovery. Environment: ${payload.environmentName || 'Staging'}.`;
-        actor = 'Antigravity';
-        break;
-      case 'LOG_AUDIT':
-        actionMsg = `Rule [${rule.name}] triggered: Registered high-integrity security release audit trail in Change Control log for branch deploy.`;
-        actor = 'System';
-        actorIcon = 'system';
-        break;
-      default:
-        actionMsg = `Rule [${rule.name}] triggered: System executed action ${rule.action} for trigger ${triggerType}.`;
-    }
-
-    // Register rule execution in ActivityLog
     await prisma.activityLog.create({
       data: {
-        actor,
-        actorIcon,
-        action: actionMsg,
+        actor: 'System',
+        actorIcon: 'system',
+        action: `Rule [${rule.name}] matched ${triggerType}${source ? ` (${source})` : ''}. ${rule.action} is not implemented, so no action was taken.`,
         target: 'SYSTEM',
       },
     });
 
-    console.log(`[RulesEngine] Executed rule [${rule.name}]. Action: ${rule.action}`);
+    console.log(`[RulesEngine] Rule [${rule.name}] matched; ${rule.action} is not implemented.`);
   }
 
   revalidatePath('/');

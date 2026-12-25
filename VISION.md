@@ -6,7 +6,7 @@
 In this context, **Fluxion Core** is the engine that measures and manages the velocity of development. It is the high-performance substrate for tracking the transition from conceptual "thought" to deployed "code."
 
 ## 2. Objective
-To build a minimalist, keyboard-centric project management platform that serves as the primary interface for both human and AI operators. Initially a standalone dashboard, it will evolve into the central task-orchestration node for the **DevOps Control Tower**.
+To build a minimalist, keyboard-centric project management platform that serves as the primary interface for both human and AI operators. It governs the work: what should be done, and whether it is accepted. The **DevOps Control Tower (DCT)** is a separate system that governs attempts at that work.
 
 ## 3. Core Principles
 * **Laminar Flow:** Project management should be friction-free. Every interaction must be fast, avoiding "turbulent" UI overhead.
@@ -31,7 +31,7 @@ To build a minimalist, keyboard-centric project management platform that serves 
 * Enabling cognitive entities to autonomously triage bugs, estimate effort, and update task status.
 
 ### Phase 3: The Orchestrator (Integration)
-* Merging Fluxion Core into the DevOps Control Tower.
+* Linking Fluxion Core with the DevOps Control Tower, which stays separate: Fluxion delegates an issue, DCT runs and reviews the attempts, and a Fluxion attestor accepts the result (Decision, 2026-11-25).
 * Transforming the dashboard into the "eyes" of the Orchestrator, where automated CI/CD failures are instantly converted into actionable Fluxion issues.
 
 ---
