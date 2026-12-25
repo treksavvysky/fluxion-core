@@ -81,11 +81,18 @@ export function isAuthorized(req: Request, bodyApiKey?: unknown): boolean {
 // REST guard: null when the request may proceed, else the 401 or 403 response.
 // Reads are open to every tier; other methods need the full tier (FLX-149).
 export function restGuard(req: Request, bodyApiKey?: unknown, extraKey?: string | null): Response | null {
+  const result = restAccess(req, bodyApiKey, extraKey);
+  return result instanceof Response ? result : null;
+}
+
+// The same check for routes that also apply the personal fence (FLX-152): the caller's access
+// when the request may proceed, else the 401 or 403 response.
+export function restAccess(req: Request, bodyApiKey?: unknown, extraKey?: string | null): Response | Access {
   let auth = resolveIdentity(providedKey(req, bodyApiKey));
   if (!auth.authorized && extraKey) auth = resolveIdentity(extraKey);
   if (!auth.authorized) return unauthorizedResponse();
   if (!restAllows(auth.access!, req.method)) return forbiddenResponse();
-  return null;
+  return auth.access!;
 }
 
 export function forbiddenResponse(): Response {

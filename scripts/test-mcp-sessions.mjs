@@ -28,7 +28,7 @@ function check(label, condition, detail = '') {
 async function waitForReady() {
   for (let i = 0; i < 30; i++) {
     try {
-      const res = await fetch(`${BASE_URL}/api/products`, { signal: AbortSignal.timeout(3000) });
+      const res = await fetch(`${BASE_URL}/api/health`, { signal: AbortSignal.timeout(3000) });
       if (res.ok) return;
     } catch {
       // not listening yet

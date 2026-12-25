@@ -12,6 +12,7 @@ import { parsePcpPacket, verifyFingerprint, refingerprintPacket, serializePacket
 import { updateRepository, archiveRepository } from './repositories';
 import { revalidatePath } from 'next/cache';
 import { DEFAULT_ACCESS, PERSONAL_PRODUCT_SLUG, requiredTier, tierAllows, toolVisible, type Access } from './access';
+import { PERSONAL_REFUSAL, hiddenProductId } from './personal';
 
 // Single source of truth for the MCP tool surface. Both servers — the SSE
 // server (src/lib/mcp.ts) and the stateless HTTP JSON-RPC handler
@@ -41,15 +42,6 @@ function accessOf(ctx: ToolContext): Access {
 // --- Personal-domain fence (FLX-149, LIFE Boundaries brief) -------------------------------
 // For a caller without the personal flag, the LIFE product does not exist: calls that name it
 // (or one of its issues, projects or documents) are refused, and lists leave it out.
-
-const PERSONAL_REFUSAL = `This key may not access the ${PERSONAL_PRODUCT_SLUG} product (personal domain; FLX-149).`;
-
-// The LIFE product's id when this caller must not see it; null when it may, or LIFE doesn't exist.
-async function hiddenProductId(ctx: ToolContext): Promise<string | null> {
-  if (accessOf(ctx).personal) return null;
-  const p = await prisma.product.findUnique({ where: { slug: PERSONAL_PRODUCT_SLUG }, select: { id: true } });
-  return p?.id ?? null;
-}
 
 // Prisma's `not` leaves out NULLs, so unassigned rows are kept explicitly.
 function outsideProduct(hidden: string) {
@@ -209,7 +201,7 @@ export const mcpTools: ToolDef[] = [
         if (!product) throw new Error(`Product not found: "${args.productId ?? args.productSlug}" — provide a valid productId or productSlug`);
         where.productId = product.id;
       }
-      const hidden = await hiddenProductId(ctx);
+      const hidden = await hiddenProductId(accessOf(ctx));
       if (hidden) Object.assign(where, outsideProduct(hidden));
       const issues = await prisma.issue.findMany({
         where,
@@ -564,7 +556,7 @@ export const mcpTools: ToolDef[] = [
       if (!args?.query || typeof args.query !== 'string') throw new Error('Missing query');
       const take = typeof args.limit === 'number' && args.limit > 0 ? Math.min(args.limit, 50) : 10;
       const results = await multiIndexSearch(args.query, take);
-      const hidden = await hiddenProductId(ctx);
+      const hidden = await hiddenProductId(accessOf(ctx));
       if (hidden) {
         const [issues, documents, changeLogs] = await Promise.all([
           prisma.issue.findMany({ where: { id: { in: results.issues.map(i => i.id) }, productId: hidden }, select: { id: true } }),
@@ -636,7 +628,7 @@ export const mcpTools: ToolDef[] = [
           }
         }
       });
-      const hidden = await hiddenProductId(ctx);
+      const hidden = await hiddenProductId(accessOf(ctx));
       if (hidden && fullCycle) {
         const hiddenDocs = new Set((await prisma.document.findMany({ where: { cycleId: fullCycle.id, productId: hidden }, select: { id: true } })).map(d => d.id));
         fullCycle.issues = fullCycle.issues.filter(issue => issue.productId !== hidden);
@@ -741,7 +733,7 @@ export const mcpTools: ToolDef[] = [
     description: 'Read the strategic roadmaps and epics.',
     inputSchema: { type: 'object', properties: {} },
     handler: async (args, ctx) => {
-      const hidden = await hiddenProductId(ctx);
+      const hidden = await hiddenProductId(accessOf(ctx));
       const roadmaps = await prisma.roadmap.findMany({ where: hidden ? outsideProduct(hidden) : undefined, orderBy: { createdAt: 'desc' } });
       return json(roadmaps);
     }
@@ -779,7 +771,7 @@ export const mcpTools: ToolDef[] = [
           _count: { select: { projects: true, repos: true, issues: true } }
         }
       });
-      const hidden = await hiddenProductId(ctx);
+      const hidden = await hiddenProductId(accessOf(ctx));
       return json(hidden ? products.filter(p => p.id !== hidden) : products);
     }
   },
@@ -803,7 +795,7 @@ export const mcpTools: ToolDef[] = [
       if (args?.productSlug && products.length === 0) {
         throw new Error(`Product not found: ${args.productSlug}`);
       }
-      const hidden = await hiddenProductId(ctx);
+      const hidden = await hiddenProductId(accessOf(ctx));
       return json(products.filter(p => p.id !== hidden).map(p => ({
         slug: p.slug,
         name: p.name,
@@ -952,7 +944,7 @@ export const mcpTools: ToolDef[] = [
     description: 'Read the list of active or upcoming projects (temporal milestones).',
     inputSchema: { type: 'object', properties: {} },
     handler: async (args, ctx) => {
-      const hidden = await hiddenProductId(ctx);
+      const hidden = await hiddenProductId(accessOf(ctx));
       const projects = await prisma.project.findMany({
         where: hidden ? outsideProduct(hidden) : undefined,
         orderBy: { createdAt: 'desc' },
@@ -1293,7 +1285,7 @@ export const mcpTools: ToolDef[] = [
       if (!type || type === 'activities') {
         // Activity lines name their issue in `target` (e.g. LIFE-3), so LIFE activity is left out
         // for callers without the personal flag.
-        const hidden = await hiddenProductId(ctx);
+        const hidden = await hiddenProductId(accessOf(ctx));
         results.activities = await prisma.activityLog.findMany({
           where: hidden ? { NOT: { target: { startsWith: `${PERSONAL_PRODUCT_SLUG}-` } } } : undefined,
           orderBy: { createdAt: 'desc' },
@@ -1427,7 +1419,7 @@ export async function callTool(name: string, args: unknown, ctx: ToolContext = {
   if (!tierAllows(access, needed)) {
     throw new Error(`${name} is not available to this key: this call needs the ${needed} tier, and the key has the ${access.tier} tier (FLX-149).`);
   }
-  const hidden = await hiddenProductId(ctx);
+  const hidden = await hiddenProductId(accessOf(ctx));
   if (hidden && await namesHiddenProduct(name, args, hidden)) throw new Error(PERSONAL_REFUSAL);
   return tool.handler(args ?? {}, ctx);
 }

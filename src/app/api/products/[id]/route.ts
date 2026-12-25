@@ -1,14 +1,18 @@
 import { NextResponse } from 'next/server';
 import { updateProduct, archiveProduct, getProductById } from '@/actions/products';
-import { restGuard } from '@/lib/api-auth';
+import { restAccess } from '@/lib/api-auth';
+import { hiddenProductId } from '@/lib/personal';
+
+// A product the caller may not see answers exactly like one that doesn't exist (FLX-152).
+const notFound = () => NextResponse.json({ error: 'Product not found' }, { status: 404 });
 
 export async function GET(req: Request, { params }: { params: Promise<{ id: string }> }) {
   try {
+    const access = restAccess(req);
+    if (access instanceof Response) return access;
     const { id } = await params;
     const item = await getProductById(id);
-    if (!item) {
-      return NextResponse.json({ error: 'Product not found' }, { status: 404 });
-    }
+    if (!item || item.id === (await hiddenProductId(access))) return notFound();
     return NextResponse.json(item, { status: 200 });
   } catch (error: unknown) {
     const errMsg = error instanceof Error ? error.message : String(error);
@@ -20,8 +24,9 @@ export async function PUT(req: Request, { params }: { params: Promise<{ id: stri
   try {
     const { id } = await params;
     const body = await req.json();
-    const denied = restGuard(req, body?.apiKey);
-    if (denied) return denied;
+    const access = restAccess(req, body?.apiKey);
+    if (access instanceof Response) return access;
+    if (id === (await hiddenProductId(access))) return notFound();
     const { name, description } = body;
 
     if (name === undefined && description === undefined) {
@@ -38,9 +43,10 @@ export async function PUT(req: Request, { params }: { params: Promise<{ id: stri
 
 export async function DELETE(req: Request, { params }: { params: Promise<{ id: string }> }) {
   try {
-    const denied = restGuard(req);
-    if (denied) return denied;
+    const access = restAccess(req);
+    if (access instanceof Response) return access;
     const { id } = await params;
+    if (id === (await hiddenProductId(access))) return notFound();
     const archived = await archiveProduct(id);
     return NextResponse.json({ success: true, message: 'Product archived successfully', product: archived }, { status: 200 });
   } catch (error: unknown) {

@@ -1,11 +1,15 @@
 import { NextResponse } from 'next/server';
 import { getProducts, createProduct } from '@/actions/products';
-import { restGuard } from '@/lib/api-auth';
+import { restAccess, restGuard } from '@/lib/api-auth';
+import { hiddenProductId } from '@/lib/personal';
 
-export async function GET() {
+export async function GET(req: Request) {
   try {
+    const access = restAccess(req);
+    if (access instanceof Response) return access;
+    const hidden = await hiddenProductId(access);
     const list = await getProducts();
-    return NextResponse.json(list, { status: 200 });
+    return NextResponse.json(list.filter((p) => p.id !== hidden), { status: 200 });
   } catch (error: unknown) {
     const errMsg = error instanceof Error ? error.message : String(error);
     return NextResponse.json({ error: errMsg }, { status: 500 });
