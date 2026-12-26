@@ -31,7 +31,7 @@ for i in $(seq 1 60); do
 done
 
 failed=""
-for suite in test-mcp-tools test-mcp-sessions test-trail-sync test-key-tiers test-dashboard-login; do
+for suite in test-mcp-tools test-mcp-sessions test-trail-sync test-key-tiers test-dashboard-login test-mcp-session-auth; do
   echo "=== $suite"
   node "scripts/$suite.mjs" "$BASE" || failed="$failed $suite"
 done
