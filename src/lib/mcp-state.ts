@@ -28,13 +28,17 @@ export function removeTransport(sessionId: string): void {
 // fresh server-side sessionId, but the SDK client keeps POSTing the old one.
 // With a single live session that healing is unambiguous; with several,
 // strict routing applies and an unknown sessionId is rejected.
-export function getTransport(sessionId: string | undefined): SSEServerTransport | undefined {
+// allowFallback must be false for a caller without a valid key (FLX-148).
+export function getTransport(
+  sessionId: string | undefined,
+  { allowFallback }: { allowFallback: boolean },
+): SSEServerTransport | undefined {
   const map = transports();
   if (sessionId) {
     const exact = map.get(sessionId);
     if (exact) return exact;
   }
-  if (map.size === 1) {
+  if (allowFallback && map.size === 1) {
     const sole = map.values().next().value;
     if (sessionId) {
       console.log(`[MCP] Healing stale sessionId ${sessionId} -> sole live session ${sole?.sessionId}`);
