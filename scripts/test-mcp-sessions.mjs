@@ -68,7 +68,7 @@ async function toolWorks(client, tool) {
 console.log('1. Single session baseline');
 const a = await connect('session-a');
 const tools = await a.listTools();
-check('client A lists 27 tools', tools.tools.length === 27, `got ${tools.tools.length}`);
+check('client A lists 39 tools', tools.tools.length === 39, `got ${tools.tools.length}`);
 check('client A can call read_products', await toolWorks(a, 'read_products'));
 
 console.log('\n2. Concurrent second session');
@@ -90,7 +90,7 @@ check('client B unaffected by C', await toolWorks(b, 'read_roadmaps'));
 console.log('\n5. Session cleanup + stale-session routing');
 // A stale/unknown sessionId simulates a client whose EventSource silently
 // reconnected. With exactly one live session the server heals to it (202);
-// with several it must strictly reject (400) rather than guess. External
+// with several it must strictly reject (404, FLX-146) rather than guess. External
 // clients (e.g. a live Claude Code session) may legitimately exist on a
 // shared instance, so assertions compare against a measured baseline.
 await c.close();
@@ -105,15 +105,15 @@ const stalePost = async () => {
 };
 const baseline = await stalePost();
 check(
-  'stale sessionId is routed, never orphaned (202 healed or 400 strict)',
-  baseline.status === 202 || (baseline.status === 400 && baseline.body.includes('multiple')),
+  'stale sessionId is routed, never orphaned (202 healed or 404 strict)',
+  baseline.status === 202 || (baseline.status === 404 && baseline.body.includes('not found')),
   JSON.stringify(baseline)
 );
 console.log(`    (baseline: ${baseline.status === 202 ? 'healed to sole live session' : 'strict ambiguity — external sessions are live'})`);
 
 const d = await connect('session-d');
 const withD = await stalePost();
-check('with extra sessions live, stale sessionId is strictly rejected', withD.status === 400 && withD.body.includes('multiple'), JSON.stringify(withD));
+check('with extra sessions live, stale sessionId is strictly rejected', withD.status === 404 && withD.body.includes('not found'), JSON.stringify(withD));
 
 await d.close();
 await new Promise((r) => setTimeout(r, 1500));

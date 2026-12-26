@@ -35,7 +35,7 @@ const textOf = (r) => r?.result?.content?.[0]?.text ?? '';
 console.log('1. tools/list (HTTP surface, previously drifted to 13 tools)');
 const list = await rpc('tools/list');
 const names = (list?.result?.tools ?? []).map((t) => t.name);
-check('38 tools listed', names.length === 38, `got ${names.length}: ${names.join(', ')}`);
+check('39 tools listed', names.length === 39, `got ${names.length}: ${names.join(', ')}`);
 for (const t of ['update_issue', 'search', 'read_product_metrics', 'archive_product', 'update_product_status', 'read_document', 'write_document', 'create_change_log', 'query_telemetry', 'read_issue', 'read_project', 'read_governing_context', 'hydrate_issue_context', 'decompose_issue', 'check_criterion', 'read_cycle', 'create_cycle', 'update_cycle_status', 'update_project_status', 'brief_pcp_packet', 'refingerprint_pcp_packet', 'read_product_commits', 'update_repository', 'archive_repository']) {
   check(`${t} present`, names.includes(t));
 }
