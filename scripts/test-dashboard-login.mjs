@@ -5,7 +5,7 @@
 //   FLUXION_OPERATOR_PASSWORD_HASH=$(printf 'correct horse battery\ncorrect horse battery\n' | node scripts/set-operator-password.mjs | cut -d= -f2)
 // Usage: node scripts/test-dashboard-login.mjs [baseUrl]   (default http://localhost:3092)
 
-import { globSync, readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 
 const BASE_URL = process.argv[2] || 'http://localhost:3092';
 const PASSWORD = 'correct horse battery';
@@ -39,7 +39,9 @@ const burst = await Promise.all(Array.from({ length: 12 }, () => login('guess'))
 check('a burst of guesses is turned away', burst.some((r) => pathOf(r)?.startsWith('/login?error=busy')) && burst.every((r) => !r.headers.get('set-cookie')));
 
 console.log('\n2. Pages');
-const pages = globSync('src/app/**/page.tsx').map((f) => f.replace(/^src\/app/, '').replace(/\/?page\.tsx$/, '').replace('[slug]', 'LIFE') || '/').filter((p) => p !== '/login');
+// readdirSync, not globSync: the production image runs Node 20.
+const pageFiles = readdirSync('src/app', { recursive: true }).map((f) => `src/app/${f}`).filter((f) => f.endsWith('/page.tsx'));
+const pages = pageFiles.map((f) => f.replace(/^src\/app/, '').replace(/\/?page\.tsx$/, '').replace('[slug]', 'LIFE') || '/').filter((p) => p !== '/login');
 const [expiry, signature] = cookie.split('=')[1].split('.');
 const forged = { none: '', unsigned: `fluxion_session=${expiry}`, extended: `fluxion_session=${Number(expiry) + 1}.${signature}`, zeros: `fluxion_session=${expiry}.${'0'.repeat(64)}` };
 for (const page of pages) {
