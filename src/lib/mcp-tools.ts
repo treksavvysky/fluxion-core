@@ -1,4 +1,5 @@
 import { prisma } from './prisma';
+import { appendChangeLog } from './change-log';
 import { Prisma } from '@prisma/client';
 import { createNamespacedIssue, assertAllowedTransition, assertNoParentCycle, allowedNextStatuses, isValidStatus, VALID_STATUSES, CLOSED_STATUSES } from './issues';
 import { getChecklist, parseCriteria } from './fionn/gatekeeper';
@@ -1211,6 +1212,10 @@ export const mcpTools: ToolDef[] = [
     inputSchema: {
       type: 'object',
       properties: {
+        requestKey: {
+          type: 'string', pattern: '^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$',
+          description: 'Optional event key per caller. Repeat the same key and content to recover a lost receipt. Changed content conflicts. Omit to append a new record on every call.'
+        },
         type: { type: 'string', description: 'Deployment, Migration, API Release, Config Change, Decision' },
         description: { type: 'string', description: 'Detailed description of the change' },
         reason: { type: 'string', description: 'Why this change was made / rationale' },
@@ -1231,19 +1236,17 @@ export const mcpTools: ToolDef[] = [
       if (!implementedBy) {
         throw new Error('Missing implementedBy (required for legacy shared-key callers; per-agent keys stamp it automatically)');
       }
-      const log = await prisma.changeLog.create({
-        data: {
-          type: args.type,
-          description: args.description,
-          reason: args.reason || null,
-          approvedBy: args.approvedBy,
-          implementedBy,
-          productId: args.productId || null,
-          repoId: args.repoId || null,
-          issueId: args.issueId || null,
-          projectId: args.projectId || null
-        }
-      });
+      const log = await appendChangeLog({
+        type: args.type,
+        description: args.description,
+        reason: args.reason || null,
+        approvedBy: args.approvedBy,
+        implementedBy,
+        productId: args.productId || null,
+        repoId: args.repoId || null,
+        issueId: args.issueId || null,
+        projectId: args.projectId || null
+      }, args.requestKey, ctx.identity);
       revalidate('/change-control');
       return text(`Successfully registered Change Control audit log ID ${log.id} for type: ${log.type}.`);
     }

@@ -501,6 +501,45 @@ if (!agentRegistry || Object.keys(agentRegistry).length === 0) {
   const clImp = await agentCall('create_change_log', { type: 'Annotation', description: '[SCRATCH] impersonation', approvedBy: 'x', implementedBy: 'Codex@somewhere-else' });
   check('mismatching implementedBy refused', !!clImp.error && clImp.error.message.includes('impersonation is refused'), JSON.stringify(clImp.error ?? clImp));
 
+  // FLX-156. A response can be lost after the insert. The caller still has its key.
+  const receipt = (r) => textOf(r).match(/audit log ID (\S+) for type:/)?.[1];
+  const requestKey = 'suite:' + scratchId + ':' + Date.now();
+  const data = { type: 'Decision', description: '[SCRATCH] repeat ' + requestKey, approvedBy: 'suite' };
+  const write = (fields) => agentCall('create_change_log', fields);
+  const keyed = { ...data, requestKey };
+  const byDescription = { where: { description: data.description } };
+  check('HTTP advertises requestKey', list.result.tools.find((t) => t.name === 'create_change_log')?.inputSchema.properties.requestKey?.type === 'string');
+
+  await write(keyed); // intentionally discard the first receipt
+  const first = await prisma.changeLog.findFirst(byDescription);
+  const recovered = receipt(await write(keyed));
+  check('lost receipt recovered', !!recovered && recovered === first?.id);
+  check('repeat created no new log', (await prisma.changeLog.count(byDescription)) === 1);
+  const failed = await write({ ...keyed, approvedBy: 'another approver' });
+  check('changed payload conflicts without returning content', !!failed.error?.message.includes('requestKey') && !failed.error.message.includes(data.description));
+  const original = await prisma.changeLog.findFirst(byDescription);
+  check('row and timestamps survive conflict and retry', !!first && JSON.stringify(first) === JSON.stringify(original));
+
+  const race = { ...keyed, requestKey: requestKey + ':race' };
+  const concurrent = (await Promise.all(Array.from({ length: 12 }, () => write(race)))).map(receipt);
+  check('simultaneous first writes get one new receipt', !!concurrent[0] && concurrent[0] !== recovered && new Set(concurrent).size === 1);
+  const conflicting = await Promise.all(['one', 'two'].map((reason) => write({ ...keyed, requestKey: requestKey + ':two', reason })));
+  check('simultaneous differing payloads have one winner', conflicting.filter(receipt).length === 1 && conflicting.filter((r) => r.error?.message.includes('requestKey')).length === 1);
+
+  const legacy = { ...keyed, implementedBy: agentIdentity };
+  const other = receipt(await call('create_change_log', legacy));
+  check('agent and legacy receipts are separate', !!other && other !== recovered);
+  check('shared-key replay has its own stable receipt', other === receipt(await call('create_change_log', legacy)));
+  const suffix = await write({ ...keyed, implementedBy: agentIdentity + ' (agent)' });
+  check('a changed attribution suffix conflicts in the same identity', !!suffix.error?.message.includes('requestKey'));
+  const bad = await write({ ...keyed, implementedBy: 'Another@fixture' });
+  check('a replay still checks attribution', !!bad.error?.message.includes('impersonation is refused'));
+  const invalid = await Promise.all(['', null, 1, 'with spaces', 'x'.repeat(129)].map((k) => write({ ...data, requestKey: k })));
+  check('invalid keys fail without inserting', invalid.every((r) => r.error?.message.includes('requestKey')));
+  const unkeyed = [receipt(await write(data)), receipt(await write(data))];
+  check('unkeyed calls still append twice', unkeyed.every(Boolean) && new Set(unkeyed).size === 2);
+  check('exactly six rows across all retry and control cases', (await prisma.changeLog.count(byDescription)) === 6);
+
   // actor gap closed: identity-keyed create/update leave an audit trail
   const acts = await prisma.activityLog.findMany({ where: { target: attId, actor: agentIdentity } });
   check('create_issue left identity-attributed activity entry', acts.some((a) => a.action.startsWith('Created issue')), JSON.stringify(acts.map((a) => a.action)));
