@@ -69,6 +69,7 @@ console.log('1. Single session baseline');
 const a = await connect('session-a');
 const tools = await a.listTools();
 check('client A lists 39 tools', tools.tools.length === 39, `got ${tools.tools.length}`);
+check('SSE advertises change log requestKey', tools.tools.find((t) => t.name === 'create_change_log')?.inputSchema.properties.requestKey?.type === 'string');
 check('client A can call read_products', await toolWorks(a, 'read_products'));
 
 console.log('\n2. Concurrent second session');
